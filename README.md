@@ -9,6 +9,8 @@ y **conector a siHosp** para autocompletar formularios web.
 
 1. Tocá el botón y entrá a Render con tu cuenta de **GitHub** (gratis, sin tarjeta).
 2. Cuando pida `SIHOSP_USER` y `SIHOSP_PASS`, poné tu usuario y contraseña de siHosp.
+   `SIHOSP_LUGAR` es opcional: completalo solo si tu acceso pide elegir un
+   "lugar de trabajo"/establecimiento (poné el texto de la opción).
 3. Al terminar el deploy, copiá la URL de la app (algo como `https://markk.onrender.com`).
 4. En **claude.ai → Configuración → Conectores → Agregar conector personalizado**,
    pegá esa URL agregándole `/mcp` al final: `https://markk.onrender.com/mcp`.
@@ -41,6 +43,7 @@ Editá `sihosp.config.json` con la URL y los selectores reales de siHosp:
 | `submit`              | `true` para enviar el formulario; `false` = solo completar (revisión). |
 | `screenshot`          | `true` para devolver una captura en base64 del resultado.          |
 | `login.*`             | Ruta y selectores de usuario/clave/botón del login.                |
+| `login.lugar`         | Lugar de trabajo/establecimiento a elegir en el acceso, si siHosp lo pide (también `SIHOSP_LUGAR`). |
 | `form.url`            | Ruta del formulario destino.                                       |
 | `form.readySelector`  | Selector que confirma que el formulario cargó.                     |
 | `fieldMap`            | Overrides opcionales `label → selector CSS`.                       |
@@ -52,7 +55,24 @@ entorno.
 cp .env.example .env      # y completá los valores
 export SIHOSP_USER="tu_usuario"
 export SIHOSP_PASS="tu_clave"
+# Opcional: si el acceso pide elegir un "lugar de trabajo"/establecimiento
+export SIHOSP_LUGAR="Hospital Nacional de Clínicas"
 ```
+
+### Lugar de trabajo en el acceso
+
+Algunas instalaciones de siHosp piden elegir un **lugar** (lugar de trabajo,
+establecimiento o efector) al ingresar: como tercer campo del login o en una
+pantalla justo después de validar las credenciales. El conector maneja ambos
+casos automáticamente:
+
+- Si hay **una sola opción**, la elige solo.
+- Si hay varias, usa el valor configurado (`SIHOSP_LUGAR`, `login.lugar` en la
+  config, o el parámetro `lugar` de la herramienta `cargar_en_sihosp`); el
+  texto se compara sin distinguir mayúsculas ni acentos y admite coincidencia
+  parcial.
+- Si hay varias y no se configuró ninguna, deja registro en el log de las
+  opciones disponibles para que sepas qué valor pasar.
 
 ### Navegador
 
