@@ -9,3 +9,5 @@ services:
         sync: false
       - key: SIHOSP_PASS
         sync: false
+      - key: SIHOSP_LUGAR
+        sync: false

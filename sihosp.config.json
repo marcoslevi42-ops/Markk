@@ -16,7 +16,12 @@
     "submitSelector": "button[type='submit'], input[type='submit'], button",
     "successSelector": null,
     "userEnv": "SIHOSP_USER",
-    "passEnv": "SIHOSP_PASS"
+    "passEnv": "SIHOSP_PASS",
+
+    "__doc_lugar__": "Lugar de trabajo/establecimiento a elegir en el acceso (si siHosp lo pide, en el login o justo después). 'lugar' fija el texto de la opción; si es null se usa la variable de entorno SIHOSP_LUGAR, y si hay una sola opción se elige sola. 'lugarSelector' es un selector CSS opcional del control.",
+    "lugar": null,
+    "lugarSelector": null,
+    "lugarEnv": "SIHOSP_LUGAR"
   },
 
   "form": {

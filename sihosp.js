@@ -82,6 +82,96 @@ async function firstVisible(page, selectors) {
   return null;
 }
 
+/** Identifica un control de "lugar" (lugar de trabajo / establecimiento / efector). */
+const LUGAR_RX = /(lugar|centro|establecimiento|efector|sede)/i;
+
+/**
+ * Selecciona el "lugar de trabajo" si la pantalla lo ofrece (en el propio login
+ * o en el paso posterior a las credenciales). Busca un <select> nativo o un
+ * combobox de Angular Material identificado como "lugar" y elige la opción
+ * indicada; si no se indicó ninguna y hay una sola opción, usa esa.
+ * @returns {Promise<boolean>} true si seleccionó una opción.
+ */
+async function seleccionarLugar(page, cfg, lugar, log, etapa) {
+  const l = cfg.login || {};
+  const objetivo = norm(lugar);
+  const elegir = (opciones) => {
+    const utiles = opciones.map((t, ix) => ({ t: String(t).trim(), ix })).filter(o => norm(o.t));
+    if (objetivo) {
+      return utiles.find(o => norm(o.t) === objetivo) ||
+             utiles.find(o => norm(o.t).includes(objetivo) || objetivo.includes(norm(o.t))) || null;
+    }
+    return utiles.length === 1 ? utiles[0] : null;
+  };
+  const avisar = (opciones) => {
+    const lista = opciones.map(t => `"${String(t).trim()}"`).filter(t => t !== '""').join(', ');
+    log.push(
+      `Lugar (${etapa}): no se pudo elegir. Opciones: ${lista || '(ninguna)'}` +
+      (objetivo ? ` — ninguna coincide con "${lugar}".`
+                : ' — indicá cuál usar (parámetro lugar o variable SIHOSP_LUGAR).')
+    );
+  };
+
+  // 1. <select> nativo: por selector configurado o identificado como "lugar".
+  const selects = page.locator(l.lugarSelector || 'select');
+  const nSel = await selects.count().catch(() => 0);
+  for (let i = 0; i < nSel; i++) {
+    const sel = selects.nth(i);
+    if (!await sel.isVisible().catch(() => false)) continue;
+    if (!l.lugarSelector) {
+      const attrs = [
+        await sel.getAttribute('name'), await sel.getAttribute('id'),
+        await sel.getAttribute('aria-label'), await sel.getAttribute('formcontrolname')
+      ].filter(Boolean).join(' ');
+      const labelTxt = await sel.evaluate(
+        el => (el.labels && el.labels[0] && el.labels[0].textContent) || ''
+      ).catch(() => '');
+      if (!LUGAR_RX.test(attrs + ' ' + labelTxt)) continue;
+    }
+    const opciones = await sel.locator('option').allTextContents();
+    const elegida = elegir(opciones);
+    if (!elegida) { avisar(opciones); continue; }
+    await sel.selectOption({ index: elegida.ix }).catch(() => {});
+    log.push(`Lugar (${etapa}): seleccionado "${elegida.t}".`);
+    return true;
+  }
+
+  // 2. mat-select / combobox (Angular Material): abrir y clickear la opción.
+  const combos = page.locator('mat-select, [role=combobox]');
+  const nCom = await combos.count().catch(() => 0);
+  for (let i = 0; i < nCom; i++) {
+    const combo = combos.nth(i);
+    if (!await combo.isVisible().catch(() => false)) continue;
+    const attrs = [
+      await combo.getAttribute('aria-label'), await combo.getAttribute('formcontrolname'),
+      await combo.getAttribute('name'), await combo.getAttribute('id')
+    ].filter(Boolean).join(' ');
+    // El mat-label vive en el mat-form-field contenedor, no en el control.
+    const labelTxt = await combo.evaluate(el => {
+      const field = el.closest('mat-form-field');
+      const lab = field && field.querySelector('mat-label, label');
+      return (lab && lab.textContent) || '';
+    }).catch(() => '');
+    if (!LUGAR_RX.test(attrs + ' ' + labelTxt)) continue;
+    await combo.click().catch(() => {});
+    await page.waitForTimeout(500);
+    const opts = page.locator('mat-option, [role=option]');
+    const textos = await opts.allTextContents();
+    const elegida = elegir(textos);
+    if (!elegida) {
+      avisar(textos);
+      await page.keyboard.press('Escape').catch(() => {});
+      continue;
+    }
+    await opts.nth(elegida.ix).click().catch(() => {});
+    await page.waitForTimeout(400);
+    log.push(`Lugar (${etapa}): seleccionado "${elegida.t}".`);
+    return true;
+  }
+
+  return false;
+}
+
 async function doLogin(page, cfg, log, creds = {}) {
   const l = cfg.login || {};
   if (!l.enabled) { log.push('Login deshabilitado, se omite.'); return; }
@@ -115,6 +205,10 @@ async function doLogin(page, cfg, log, creds = {}) {
   const passLoc = await firstVisible(page, [l.passSelector, "input[type='password']"]);
   if (!passLoc) throw new Error('No se encontró el campo de contraseña en el login de siHosp.');
   await passLoc.fill(pass);
+
+  // Lugar de trabajo: algunas instalaciones lo piden como tercer campo del login.
+  const lugar = creds.lugar || l.lugar || process.env[l.lugarEnv || 'SIHOSP_LUGAR'] || '';
+  await seleccionarLugar(page, cfg, lugar, log, 'login');
 
   // Enviar. Prioridad: botón por texto ("Ingresar"/"Entrar"...) para no confundir
   // con el toggle de "mostrar contraseña". Luego submit genérico, y por último Enter.
@@ -150,6 +244,45 @@ async function doLogin(page, cfg, log, creds = {}) {
   // Si seguimos en el login, el ingreso falló (credenciales o selector).
   if (/\/login/i.test(page.url())) {
     log.push('⚠️ Sigue en la página de login tras enviar: revisar credenciales o el botón de ingreso.');
+  }
+
+  // Paso "lugar de trabajo" posterior a las credenciales: otras instalaciones
+  // piden elegir el lugar/establecimiento recién después de validar el usuario.
+  const textoPagina = await page.evaluate(
+    () => (document.body.innerText || '').slice(0, 3000)
+  ).catch(() => '');
+  const pideLugar =
+    /(seleccion\w*|elegi\w*|elij\w*)[^]{0,60}?(lugar|centro|establecimiento|efector|sede)/i.test(textoPagina);
+  if (pideLugar || LUGAR_RX.test(textoPagina)) {
+    let eligio = await seleccionarLugar(page, cfg, lugar, log, 'post-login');
+    if (!eligio && pideLugar && lugar) {
+      // Opciones presentadas como tarjetas/botones/lista: click por texto.
+      // Primero elementos interactivos; recién después contenedores (tarjeta/fila).
+      const t = String(lugar).replace(/"/g, '\\"');
+      let card = page.locator(
+        `a:has-text("${t}"), button:has-text("${t}"), [role=button]:has-text("${t}")`
+      ).first();
+      if (!await card.count()) {
+        card = page.locator(`mat-card:has-text("${t}"), li:has-text("${t}"), tr:has-text("${t}")`).first();
+      }
+      if (await card.count()) {
+        await card.click().catch(() => {});
+        eligio = true;
+        log.push(`Lugar (post-login): click en "${lugar}".`);
+      }
+    }
+    if (eligio) {
+      const confirmar = page.locator(
+        "button:has-text('Continuar'), button:has-text('Aceptar'), button:has-text('Confirmar'), " +
+        "button:has-text('Seleccionar'), button:has-text('Ingresar')"
+      ).first();
+      if (await confirmar.count() && await confirmar.isVisible().catch(() => false)) {
+        await confirmar.click().catch(() => {});
+      }
+      await page.waitForLoadState('networkidle').catch(() => {});
+      await page.waitForTimeout(1200);
+      log.push('Lugar confirmado. Página actual: ' + page.url());
+    }
   }
 
   if (l.successSelector) {
@@ -287,7 +420,7 @@ async function fillControl(loc, value) {
  */
 async function fillForm(fields, overrides = {}) {
   // Las credenciales no forman parte de la config: se extraen aparte.
-  const creds = { user: overrides.user, pass: overrides.pass };
+  const creds = { user: overrides.user, pass: overrides.pass, lugar: overrides.lugar };
   const cfg = loadConfig(overrides);
   const playwright = requirePlaywright();
   const log = [];

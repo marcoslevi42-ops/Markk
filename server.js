@@ -182,7 +182,8 @@ const MCP_TOOLS = [
         dni: { type: 'string', description: 'DNI o HC del paciente: el conector lo busca en la Historia Clínica y abre su ficha antes de completar. Si no se pasa, se toma del campo etiquetado DNI.' },
         submit: { type: 'boolean', description: 'Si es true, envía el formulario. Por defecto false (solo completa).' },
         usuario: { type: 'string', description: 'Usuario de siHosp (opcional si el servidor tiene SIHOSP_USER configurado).' },
-        clave: { type: 'string', description: 'Contraseña de siHosp (opcional si el servidor tiene SIHOSP_PASS configurado).' }
+        clave: { type: 'string', description: 'Contraseña de siHosp (opcional si el servidor tiene SIHOSP_PASS configurado).' },
+        lugar: { type: 'string', description: 'Lugar de trabajo/establecimiento a elegir en el acceso a siHosp, si el login lo pide (opcional; también configurable con SIHOSP_LUGAR).' }
       },
       required: ['campos']
     }
@@ -416,6 +417,7 @@ async function handleMcp(req, res) {
         if (args.dni) overrides.dni = args.dni;
         if (args.usuario) overrides.user = args.usuario;
         if (args.clave) overrides.pass = args.clave;
+        if (args.lugar) overrides.lugar = args.lugar;
         const result = await sihosp.fillForm(args.campos || [], overrides);
         const p = result.pagina || {};
         const resumen = [
@@ -572,6 +574,7 @@ const server = http.createServer(async (req, res) => {
       if (body.formUrl) overrides.form = { url: body.formUrl };
       if (body.user) overrides.user = body.user;
       if (body.pass) overrides.pass = body.pass;
+      if (body.lugar) overrides.lugar = body.lugar;
 
       const result = await sihosp.fillForm(body.campos || body.fields || [], overrides);
 
