@@ -3,6 +3,9 @@
 Llenado automático de formularios clínicos desde fotos con IA, con servidor MCP
 y **conector a siHosp** para autocompletar formularios web.
 
+> ☁️ ¿Buscás la **nube de Chrome** (Chromium remoto con extensiones, visible
+> desde el iPhone)? Está en [`nube-chrome/`](nube-chrome/README.md).
+
 ## Desplegar en un clic (gratis)
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/marcoslevi42-ops/Markk)
