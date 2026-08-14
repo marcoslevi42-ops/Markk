@@ -17,7 +17,7 @@ jobs:
           BODY=$(curl -sS -m 60 -X POST https://markk-8o3o.onrender.com/mcp \
             -H 'Content-Type: application/json' \
             -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}')
-          for f in navegar dni buscarPaciente usuario clave; do
+          for f in navegar dni buscarPaciente usuario clave anatomia_trauma; do
             if echo "$BODY" | grep -q "\"$f\"\|$f"; then echo "  ✔ $f PRESENTE"; else echo "  ✖ $f AUSENTE"; fi
           done
           echo ""

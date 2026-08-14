@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const sihosp = require('./sihosp');
+const anatomia = require('./anatomia');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -153,6 +154,18 @@ const MCP_TOOLS = [
         medico: { type: 'string' }
       },
       required: ['paciente', 'diagnostico', 'motivo']
+    }
+  },
+  {
+    name: 'anatomia_trauma',
+    description: 'Referencia de anatomía músculo-esquelética traumatológica: anatomía ósea, vascular y nerviosa por región, con las asociaciones lesionales clásicas (ej: diáfisis humeral → nervio radial, luxación de rodilla → arteria poplítea). Sin argumentos devuelve el índice de regiones.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        region: { type: 'string', description: 'Región anatómica o alias: hombro, brazo, codo, antebrazo, muneca-mano, pelvis, cadera-femur-proximal, muslo, rodilla, pierna, tobillo-pie, columna (también acepta "escafoides", "supracondílea", etc.).' },
+        tema: { type: 'string', description: 'Filtro opcional dentro de la región: osea | vascular | nerviosa | lesiones.' },
+        buscar: { type: 'string', description: 'Búsqueda de texto libre en toda la base (ej: "nervio radial", "necrosis avascular"). Si se pasa, ignora region/tema.' }
+      }
     }
   },
   {
@@ -404,6 +417,12 @@ async function handleMcp(req, res) {
     if (toolName === 'internacion_domiciliaria') {
       return sendJson(res, 200, mcpResponse(id, {
         content: textContent(buildInternacionDomiciliaria(args))
+      }));
+    }
+
+    if (toolName === 'anatomia_trauma') {
+      return sendJson(res, 200, mcpResponse(id, {
+        content: textContent(anatomia.consultar(args))
       }));
     }
 

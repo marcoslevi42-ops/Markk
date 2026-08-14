@@ -85,4 +85,26 @@ curl -X POST http://localhost:3000/api/sihosp \
 
 El servidor expone en `/mcp` las herramientas: `estado_markk`,
 `completar_formulario_trauma`, `pedido_protesis_cadera`, `pedido_ambulancia`,
-`epicrisis_trauma`, `internacion_domiciliaria` y `cargar_en_sihosp`.
+`epicrisis_trauma`, `internacion_domiciliaria`, `anatomia_trauma` y
+`cargar_en_sihosp`.
+
+### Referencia anatómica traumatológica (`anatomia_trauma`)
+
+Base de conocimiento de anatomía músculo-esquelética por región: anatomía
+**ósea**, **vascular** y **nerviosa**, más las **asociaciones lesionales
+clásicas** de la traumatología (diáfisis humeral → nervio radial, luxación de
+rodilla → arteria poplítea, cuello femoral desplazado → necrosis avascular…).
+
+Regiones: `hombro`, `brazo`, `codo`, `antebrazo`, `muneca-mano`, `pelvis`,
+`cadera-femur-proximal`, `muslo`, `rodilla`, `pierna`, `tobillo-pie`, `columna`.
+
+Argumentos:
+
+| Argumento | Descripción                                                            |
+|-----------|------------------------------------------------------------------------|
+| `region`  | Región o alias ("escafoides", "supracondílea", "poplíteo"...).          |
+| `tema`    | Filtro dentro de la región: `osea` \| `vascular` \| `nerviosa` \| `lesiones`. |
+| `buscar`  | Búsqueda de texto libre en toda la base (ej: "nervio radial").          |
+
+Sin argumentos devuelve el índice de regiones. Es material de referencia
+educativa: no reemplaza el juicio clínico.
